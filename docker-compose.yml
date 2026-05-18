@@ -1,0 +1,66 @@
+networks:
+  res-net:
+    external: true
+
+services:
+  be-server:
+    build:
+      context: .
+    ports:
+      - "8000:8000"
+
+    volumes:
+      - .:/app
+      - be-venv:/app/.venv
+
+    environment:
+      - APP_ENV=development
+      - LOG_LEVEL=debug
+
+    command: >
+      uvicorn app.main:app
+      --host 0.0.0.0
+      --port 8000
+      --reload
+      --reload-dir /app/app
+
+    networks:
+      - res-net
+
+volumes:
+  be-venv:
+
+# networks:
+#   res-net:
+#     external: true
+
+# services:
+#   be-server:
+#     build: .
+#     ports:
+#       - "8000:8000"
+#     volumes:
+#       # Mount source code for live reload
+#       - .:/app
+#       # Persist the virtual environment across restarts/rebuilds
+#       # This prevents re-downloading packages if the venv already exists
+#       - be-venv:/app/.venv
+#       # Exclude cache
+#       - /app/__pycache__
+#     environment:
+#       - APP_ENV=development
+#       - LOG_LEVEL=debug
+#     command: >
+#       uvicorn app.main:app
+#       --host 0.0.0.0
+#       --port 8000
+#       --reload
+#       --reload-dir /app/app
+#     stdin_open: true
+#     tty: true
+#     networks:
+#       - res-net
+
+# volumes:
+#   be-venv:
+#     driver: local
