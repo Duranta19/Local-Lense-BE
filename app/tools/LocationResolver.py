@@ -15,17 +15,13 @@ class LocationResolver:
         }
 
     def _ip_to_location(
-        self,
-        ip: str | None = None
+        self
     ) -> dict:
         """
         Resolve approximate location from IP.
         """
 
         url = "https://ipwho.is/"
-
-        if ip:
-            url += ip
 
         resp = self.session.get(
             url,
@@ -221,7 +217,7 @@ class LocationResolver:
             raw_location in near_me_phrases
             or "near me" in raw_location
         ):
-            loc = self._ip_to_location(user_ip)
+            loc = self._ip_to_location()
         else:
             loc = self._name_to_location(raw_location)
 
