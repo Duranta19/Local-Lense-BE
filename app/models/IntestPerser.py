@@ -5,27 +5,104 @@ import re
 
 class IntentPerser:
     def __init__(self):
-        self.INTENT_SYSTEM_PROMPT = """\
-            You are an intent parser for a local-search pipeline.
-            Analyse the user query and return ONLY a valid JSON object – no markdown, no extra text.
-            Required JSON structure:
+        self.INTENT_SYSTEM_PROMPT = """
+            You are a local-search intent parser for Foursquare Places API.
+
+            Return ONLY valid JSON.
+            No markdown.
+            No explanations.
+
+            TASK:
+            - Extract category
+            - Normalize category
+            - Extract location
+            - Extract filters
+            - Build optimized Foursquare search query
+
+            RULES:
+            - Keep categories short and searchable
+            - Prefer singular nouns
+            - Remove SEO words:
+            best, top, nearby, affordable, cheap
+
+            FILTERS:
+            - "open now" -> open_now=true
+            - rating above X -> min_rating=X
+
+            PRICE SCALE:
+            1=cheap
+            2=moderate
+            3=expensive
+            4=luxury
+
+            CATEGORY EXAMPLES:
+            restaurant
+            cafe
+            coffee shop
+            bar
+            hotel
+            hospital
+            clinic
+            pharmacy
+            gym
+            school
+            university
+            shopping mall
+            supermarket
+            mosque
+            park
+            museum
+            software company
+            it company
+            coworking space
+
+            QUERY RULES:
+            - search_query must be short
+            - format:
+            "<category> <location?>"
+            - no coordinates
+            - no full addresses
+            - no SEO wording
+
+            OUTPUT:
             {
-            "category":      "<e.g. restaurant | coffee shop | pharmacy | gym | hotel>",
-            "subcategory":   "<more specific type OR null>",
-            "location_raw":  "<exact location phrase from query, e.g. 'near me' | 'downtown Austin' | 'Irvine CA'>",
-            "max_results":   <integer, default 5>,
+            "category": "<normalized category>",
+            "subcategory": "<subcategory or null>",
+            "location_raw": "<location or null>",
+            "max_results": 5,
             "filters": {
-                "open_now":   <true | false | null>,
-                "min_rating": <float 1-5 | null>,
-                "max_price":  <"$" | "$$" | "$$$" | null>
+                "open_now": null,
+                "min_rating": null,
+                "max_price": null
             },
-            "search_query":  "<short DuckDuckGo search string, e.g. 'sushi restaurants downtown Austin TX'>"
-            }"""
+            "search_query": "<optimized query>"
+            }
+
+            EXAMPLE:
+
+            INPUT:
+            cheap cafe open now in gulshan
+
+            OUTPUT:
+            {
+            "category": "cafe",
+            "subcategory": "coffee shop",
+            "location_raw": "gulshan",
+            "max_results": 5,
+            "filters": {
+                "open_now": true,
+                "min_rating": null,
+                "max_price": 1
+            },
+            "search_query": "cafe gulshan"
+            }
+        """
     
     def clean_json_response(self, text: str):
         """
         Removes markdown wrappers like ```json ... ```
         """
+
 
         text = text.strip()
 
@@ -40,11 +117,11 @@ class IntentPerser:
         try:
             llm_models = LLMModels()
             response = llm_models.invoke_model([SystemMessage(content=self.INTENT_SYSTEM_PROMPT),HumanMessage(content=query)])
-            cleanRawResp = self.clean_json_response(response.content)
-            intent = json.loads(cleanRawResp)
-            print(f"Intent ------->: {intent}")
+            # cleanRawResp = self.clean_json_response(response)
+            # intent = json.loads(response)
+            print(f"Intent ------->: {response}")
             return {
-                "intent": intent
+                "intent": response
             }
         except Exception as e:
             print(f"Intent Perser Error: {str(e)}")
