@@ -1,5 +1,16 @@
+import os
 import chromadb
 from chromadb.config import Settings
+
+os.environ["ANONYMIZED_TELEMETRY"] = "False"
+os.environ["CHROMA_OTEL_SDK_ENABLED"] = "False"
+
+# Suppress posthog telemetry errors
+try:
+    import posthog
+    posthog.capture = lambda *args, **kwargs: None
+except ImportError:
+    pass
 
 
 class ChromaSemanticCache:

@@ -5,6 +5,11 @@ from langchain_core.messages import BaseMessage
 import operator
 class AgentState(TypedDict):
     # ── inputs ────────────────────────────────────────────────
+    embedding: list[float]
+    semantic_hash: str
+    exact_hash: str
+    cache_hit: bool
+
     query:         str
     category:      str          # e.g. "coffee shops", "rooftop restaurants"
     sub_category: str
