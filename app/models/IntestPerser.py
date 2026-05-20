@@ -2,6 +2,7 @@ from app.modes.LLMModels import LLMModels
 from langchain_core.messages import HumanMessage, SystemMessage, AIMessage
 import json
 import re
+from app.states.AgentState import AgentState
 
 class IntentPerser:
     def __init__(self):
@@ -113,16 +114,21 @@ class IntentPerser:
 
         return text.strip()
 
-    def parse(self, query: str):
+    def parse(self, state: AgentState):
         try:
             llm_models = LLMModels()
-            response = llm_models.invoke_model([SystemMessage(content=self.INTENT_SYSTEM_PROMPT),HumanMessage(content=query)])
+            response = llm_models.invoke_model([SystemMessage(content=self.INTENT_SYSTEM_PROMPT),HumanMessage(content=state["query"])])
             # cleanRawResp = self.clean_json_response(response)
             # intent = json.loads(response)
             print(f"Intent ------->: {response}")
-            return {
-                "intent": response
-            }
+            
+            state["category"] = response["category"]
+            state["subcategory"] = response["subcategory"]
+            state["sub_category"] = response["location_raw"]
+            state["max_results"] = response["max_results"]
+            state["filters"] = response["filters"]
+            state["location_raw"] = response["location_raw"]
+            return state
         except Exception as e:
             print(f"Intent Perser Error: {str(e)}")
             raise Exception(f"Intent Perser Error: {str(e)}")

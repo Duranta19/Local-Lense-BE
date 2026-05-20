@@ -1,5 +1,6 @@
 import time
 import requests
+from app.states.AgentState import AgentState
 
 
 class LocationResolver:
@@ -198,15 +199,11 @@ class LocationResolver:
     # MAIN RESOLVER
     # ------------------------------------------------------------------
 
-    def resolve(
-        self,
-        raw_location: str,
-        user_ip: str | None = None
-    ) -> dict:
+    def resolve(self, state: AgentState) -> dict:
         """
         Resolve raw location string into coordinates.
         """
-
+        raw_location = state["location_raw"]
         raw_location = (
             raw_location or "near me"
         ).lower().strip()
@@ -230,4 +227,8 @@ class LocationResolver:
 
         loc = self._add_bbox(loc)
 
-        return loc
+        state["lat"] = loc["lat"]
+        state["lng"] = loc["lng"]
+        state["location_name"] = loc["display_name"]
+
+        return state

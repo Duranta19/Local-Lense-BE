@@ -5,13 +5,17 @@ from langchain_core.messages import BaseMessage
 import operator
 class AgentState(TypedDict):
     # ── inputs ────────────────────────────────────────────────
+    query:         str
+    category:      str          # e.g. "coffee shops", "rooftop restaurants"
+    sub_category: str
+    filters:       dict         # filters for Foursquare search
+    max_results:   int          # maximum number of results for Foursquare search
+    location_raw:  str
+
     lat:           float
     lng:           float
     location_name: str          # human-readable, e.g. "Gulshan, Dhaka"
-    category:      str          # e.g. "coffee shops", "rooftop restaurants"
-    filters:       dict         # filters for Foursquare search
-    max_results:   int          # maximum number of results for Foursquare search
- 
+
     # ── pipeline state ────────────────────────────────────────
     messages:      Annotated[List[BaseMessage], operator.add]
     raw_places: list[dict]

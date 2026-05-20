@@ -8,9 +8,11 @@ from app.states.AgentState import AgentState
 from app.states.RawPlace import RawPlace
 from app.states.ScoredPlace import ScoredPlace
 from typing import TypedDict, List
-from app.nodes.DdgSearchNodeode import ddg_search_node
-from app.nodes.OverpassSearchNode import overpass_search_node
 from app.nodes.FourSqureSearchNode import FoursquareSearchService
+from app.nodes.ValidationSearchNode import validation_search_node
+from app.nodes.ScoringNode import scoring_node
+
+from langgraph.graph import StateGraph, END
 class SanitizedQueryResponse(TypedDict):
     original: str
     regex_cleaned: str
@@ -35,8 +37,8 @@ class LocalLenseService:
             exact_hash = hasher.exact_hash(sanitized_query_response["semantic_cleaned"])
             
 
-            print(f"Exact hash: {exact_hash}")
-            print(f"Semantic hash: {semantic_hash}")
+            # print(f"Exact hash: {exact_hash}")
+            # print(f"Semantic hash: {semantic_hash}")
             # #redis cache check
             # redis_cache = RedisCache()
             # redis_cache_response = redis_cache.get(exact_hash)
@@ -45,55 +47,32 @@ class LocalLenseService:
             # chroma_db_cache = ChromaSemanticCache()
             # chroma_db_cache_response = chroma_db_cache.search(semantic_hash)
 
-            intent_parser = IntentPerser()
-            intent_parser_response = intent_parser.parse(sanitized_query_response["semantic_cleaned"])
-            # intent_parser_response =  {"intent": {'category': 'restaurant', 'subcategory': None, 'location_raw': 'dhaka', 'max_results': 5, 'filters': {'open_now': None, 'min_rating': None, 'max_price': None}, 'search_query': 'restaurant dhaka', 'overpass_query': '[out:json][timeout:25];\n(\n  node["amenity"="restaurant"](around:7000,{lat},{lng});\n  way["amenity"="restaurant"](around:7000,{lat},{lng});\n  relation["amenity"="restaurant"](around:7000,{lat},{lng});\n);\nout center 5;'}}
-
-            locationResolver = LocationResolver()
-            resolved_location = locationResolver.resolve(intent_parser_response["intent"]["location_raw"])
-            
-            agentState: AgentState = {
-                "lat": resolved_location["lat"],
-                "lng": resolved_location["lng"],
-                "location_name": resolved_location["display_name"],
-                "category": intent_parser_response["intent"]["category"],
-                "max_results": intent_parser_response["intent"]["max_results"],
-                "filters": intent_parser_response["intent"]["filters"],
-                "search_query": intent_parser_response["intent"]["search_query"],
-                # "overpass_query": intent_parser_response["intent"]["overpass_query"],
+            # Prepare initial agent state
+            agent_state: AgentState = {
+                "query": sanitized_query_response["semantic_cleaned"]
             }
 
-            #ddg node
-            # ddgSearchResponse = ddg_search_node(agentState)
-            # print("========DDG Search Response========")
-            # print(ddgSearchResponse)
-            # print("================================")
+            # Build the state graph
+            builder = StateGraph(AgentState)
 
-            fsqSearch = FoursquareSearchService().search_places_fsq(agentState)
-            print("========FSQ Search Response========")
-            print(fsqSearch)
-            print("================================")
-            # ops = overpass_search_node(agentState)
-            # print("========Overpass Search Response========")
-            # print(ops)
-            # print("================================")
-            
-            # if not ops["raw_places"]:
-            #     ddgs = ddg_search_node(agentState)
-            #     print("========DDG Search Response========")
-            #     print(ddgs)
-            #     print("================================")
-            #     ops = ddgs
-            
-            return {
-                # "exact_hash": exact_hash,
-                # "semantic_hash": semantic_hash,
-                "intent_parser_response": intent_parser_response,
-                "resolved_location": resolved_location,
-                "search_result": fsqSearch
-            }
-            
-            
+            builder.add_node("intent_parser_node", IntentPerser().parse)
+            builder.add_node("location_resolver_node", LocationResolver().resolve)
+            builder.add_node("search_node", FoursquareSearchService().search_places_fsq)
+            builder.add_node("validation_search_node", validation_search_node)
+            builder.add_node("scoring_node", scoring_node)
+
+            builder.set_entry_point("intent_parser_node")
+            builder.add_edge("intent_parser_node", "location_resolver_node")
+            builder.add_edge("location_resolver_node", "search_node")
+            builder.add_edge("search_node", "validation_search_node")
+            builder.add_edge("validation_search_node", "scoring_node")
+            builder.add_edge("scoring_node", END)
+
+            local_lense_graph = builder.compile()
+
+            final_state = local_lense_graph.invoke(agent_state)
+
+            return final_state["ranked_places"]
             
         except Exception as e:
             print(f"Local Lense Error: {str(e)}")

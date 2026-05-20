@@ -21,13 +21,13 @@ class FoursquareSearchService:
 
     def search_places_fsq(
         self,
-        agent_state: AgentState,
+        state: AgentState,
     ) -> dict:
 
-        lat      = agent_state["lat"]
-        lng      = agent_state["lng"]
-        category = agent_state["category"]
-        filters  = agent_state.get("filters", {}) or {}
+        lat      = state["lat"]
+        lng      = state["lng"]
+        category = state["category"]
+        filters  = state.get("filters", {}) or {}
 
         headers = {
             # ✅ Fix 1: new Places API requires "Bearer" prefix
@@ -95,7 +95,6 @@ class FoursquareSearchService:
                 "url": place.get("placemaker_url"),
                 
             })
-
-        return {
-            "raw_places": searchResult
-        }
+        print("SEARCH RESULT FROM FOURSQUARE : ", searchResult)
+        state["raw_places"] = searchResult
+        return state
